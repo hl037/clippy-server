@@ -23,13 +23,7 @@ def detect_tool() -> tuple[list[str], list[str]] | None:
             continue
         if env_var and not os.environ.get(env_var):
             continue
-        # verify copy works
-        try:
-            r = subprocess.run(copy_cmd, input=b"", capture_output=True, timeout=2)
-            if r.returncode == 0:
-                return copy_cmd, paste_cmd
-        except Exception:
-            continue
+        return copy_cmd, paste_cmd
     return None
 
 tools = detect_tool()
@@ -49,15 +43,18 @@ class Handler(BaseHTTPRequestHandler):
         r = subprocess.run(copy_cmd, input=data, capture_output=True)
         code = 200 if r.returncode == 0 else 500
         self.send_response(code)
+        self.send_header("Content-Length", "0")
         self.end_headers()
 
     def do_GET(self):
         r = subprocess.run(paste_cmd, capture_output=True)
         if r.returncode != 0:
             self.send_response(500)
+            self.send_header("Content-Length", "0")
             self.end_headers()
             return
         self.send_response(200)
+        self.send_header("Content-Length", str(len(r.stdout)))
         self.end_headers()
         self.wfile.write(r.stdout)
 
